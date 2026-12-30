@@ -1,0 +1,21 @@
+name: Build Eyes
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: espressif/idf:release-v6.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build firmware
+        shell: bash
+        run: |
+          git config --global --add safe.directory '*'
+          . $IDF_PATH/export.sh
+          python scripts/build.py bread-compact-wifi --name bread-compact-wifi-128x64 --language en-US --zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: |
+            build/merged-binary.bin
+            releases/*.zip
