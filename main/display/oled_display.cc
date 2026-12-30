@@ -399,7 +399,32 @@ void OledDisplay::SetupUI_128x32() {
     lv_obj_set_style_pad_left(chat_message_label_, 2, 0);
     lv_label_set_long_mode(chat_message_label_, LV_LABEL_LONG_SCROLL_CIRCULAR);
     lv_label_set_text(chat_message_label_, "");
-
+  lv_obj_add_flag(content_, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_add_flag(side_bar_, LV_OBJ_FLAG_HIDDEN);
+  for (int i = 0; i < 2; i++) {
+    lv_obj_t* eye = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(eye, 34, 34);
+    lv_obj_set_pos(eye, i == 0 ? 22 : 72, 22);
+    lv_obj_set_style_radius(eye, 10, 0);
+    lv_obj_set_style_bg_color(eye, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(eye, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(eye, 0, 0);
+    lv_obj_set_style_pad_all(eye, 0, 0);
+    lv_obj_clear_flag(eye, LV_OBJ_FLAG_SCROLLABLE);
+    static lv_anim_t blink[2];
+    lv_anim_init(&blink[i]);
+    lv_anim_set_var(&blink[i], eye);
+    lv_anim_set_values(&blink[i], 34, 4);
+    lv_anim_set_duration(&blink[i], 120);
+    lv_anim_set_playback_duration(&blink[i], 120);
+    lv_anim_set_repeat_delay(&blink[i], 2800);
+    lv_anim_set_repeat_count(&blink[i], LV_ANIM_REPEAT_INFINITE);
+    lv_anim_set_exec_cb(&blink[i], [](void* obj, int32_t v) {
+      lv_obj_set_height((lv_obj_t*)obj, v);
+      lv_obj_set_y((lv_obj_t*)obj, 39 - v / 2);
+    });
+    lv_anim_start(&blink[i]);
+  }
     // Start scrolling subtitle after a delay
     static lv_anim_t a;
     lv_anim_init(&a);
