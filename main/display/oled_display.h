@@ -12,18 +12,16 @@ private:
     esp_lcd_panel_handle_t panel_ = nullptr;
 
     lv_obj_t* top_bar_ = nullptr;
+    lv_obj_t* side_bar_ = nullptr;
     lv_obj_t* status_bar_ = nullptr;
     lv_obj_t* content_ = nullptr;
+    lv_obj_t* container_ = nullptr;
     lv_obj_t* content_left_ = nullptr;
     lv_obj_t* content_right_ = nullptr;
-    lv_obj_t* container_ = nullptr;
-    lv_obj_t* side_bar_ = nullptr;
-    lv_obj_t* chat_message_label_ = nullptr;
+    lv_obj_t* low_battery_popup_ = nullptr;
+    lv_obj_t* low_battery_label_ = nullptr;
     lv_obj_t* eye_left_ = nullptr;
     lv_obj_t* eye_right_ = nullptr;
-
-    virtual bool Lock(int timeout_ms = 0) override;
-    virtual void Unlock() override;
 
     void SetupUI_128x64();
     void SetupUI_128x32();
@@ -35,12 +33,13 @@ public:
     ~OledDisplay();
 
     virtual void SetupUI() override;
+    virtual bool Lock(int timeout_ms = 0) override;
+    virtual void Unlock() override;
     virtual void SetChatMessage(const char* role, const char* content) override;
     virtual void RemoveChatMessage(const char* role, const char* content) override;
     virtual bool SetEmotion(const char* emotion) override;
     virtual void SetTheme(Theme* theme) override;
-    virtual bool IsMonochrome() const override { return true; }
-    void SetPowerSaveMode(bool on) override;
+    virtual void SetPowerSaveMode(bool on) override;
 };
 
 #endif  // OLED_DISPLAY_H
