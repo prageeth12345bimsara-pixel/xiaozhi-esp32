@@ -11,12 +11,14 @@
 #include <esp_log.h>
 #include <esp_lvgl_port.h>
 #include <material_symbols.h>
+#include <noto_emoji.h>
 
 #define TAG "OledDisplay"
 
 LV_FONT_DECLARE(BUILTIN_TEXT_FONT);
 LV_FONT_DECLARE(BUILTIN_ICON_FONT);
 LV_FONT_DECLARE(font_material_symbols_30_1);
+LV_FONT_DECLARE(font_noto_emoji_30_1);
 
 OledDisplay::OledDisplay(esp_lcd_panel_io_handle_t panel_io, esp_lcd_panel_handle_t panel,
                          int width, int height, bool mirror_x, bool mirror_y)
@@ -27,11 +29,13 @@ OledDisplay::OledDisplay(esp_lcd_panel_io_handle_t panel_io, esp_lcd_panel_handl
     auto text_font = std::make_shared<LvglBuiltInFont>(&BUILTIN_TEXT_FONT);
     auto icon_font = std::make_shared<LvglBuiltInFont>(&BUILTIN_ICON_FONT);
     auto large_icon_font = std::make_shared<LvglBuiltInFont>(&font_material_symbols_30_1);
+    auto emoji_font = std::make_shared<LvglBuiltInFont>(&font_noto_emoji_30_1);
 
     auto dark_theme = new LvglTheme("dark");
     dark_theme->set_text_font(text_font);
     dark_theme->set_icon_font(icon_font);
     dark_theme->set_large_icon_font(large_icon_font);
+    dark_theme->set_emoji_font(emoji_font);
 
     auto& theme_manager = LvglThemeManager::GetInstance();
     theme_manager.RegisterTheme("dark", dark_theme);
@@ -60,8 +64,8 @@ OledDisplay::OledDisplay(esp_lcd_panel_io_handle_t panel_io, esp_lcd_panel_handl
         .rotation =
             {
                 .swap_xy = false,
-                .mirror_x = mirror_x,
-                .mirror_y = mirror_y,
+                .mirror_x = !mirror_x,
+                .mirror_y = !mirror_y,
             },
         .flags =
             {
@@ -142,22 +146,29 @@ lv_obj_t* OledDisplay::CreateEye(lv_obj_t* parent, int x, int y, int w, int h) {
     lv_obj_t* eye = lv_obj_create(parent);
     lv_obj_set_size(eye, w, h);
     lv_obj_set_pos(eye, x, y);
-    lv_obj_set_style_radius(eye, 0, 0);
-    lv_obj_set_style_bg_color(eye, lv_color_white(), 0);
+    lv_obj_set_style_radius(eye, (h >= 24) ? 8 : 4, 0);
+    lv_obj_set_style_bg_color(eye, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(eye, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(eye, 0, 0);
     lv_obj_set_style_pad_all(eye, 0, 0);
     lv_obj_clear_flag(eye, LV_OBJ_FLAG_SCROLLABLE);
 
+    int32_t center_y = y + (h / 2);
+    lv_obj_set_user_data(eye, reinterpret_cast<void*>(static_cast<intptr_t>(center_y)));
+
     lv_anim_t blink;
     lv_anim_init(&blink);
     lv_anim_set_var(&blink, eye);
-    lv_anim_set_values(&blink, h, 4);
+    lv_anim_set_values(&blink, h, 3);
     lv_anim_set_duration(&blink, 110);
     lv_anim_set_playback_duration(&blink, 110);
     lv_anim_set_repeat_delay(&blink, 2600);
     lv_anim_set_repeat_count(&blink, LV_ANIM_REPEAT_INFINITE);
     lv_anim_set_exec_cb(&blink, [](void* var, int32_t v) {
-        lv_obj_set_height(static_cast<lv_obj_t*>(var), v);
+        auto* obj = static_cast<lv_obj_t*>(var);
+        int32_t cy = static_cast<int32_t>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(obj)));
+        lv_obj_set_height(obj, v);
+        lv_obj_set_y(obj, cy - (v / 2));
     });
     lv_anim_start(&blink);
 
@@ -180,9 +191,13 @@ lv_obj_t* OledDisplay::CreateEye(lv_obj_t* parent, int x, int y, int w, int h) {
 }
 
 void OledDisplay::SetChatMessage(const char* role, const char* content) {
+    (void)role;
     DisplayLockGuard lock(this);
     if (chat_message_label_ == nullptr) {
         return;
+    }
+    if (content == nullptr) {
+        content = "";
     }
 
     std::string content_str = content;
@@ -192,7 +207,7 @@ void OledDisplay::SetChatMessage(const char* role, const char* content) {
     if (content_right_ == nullptr) {
         lv_label_set_text(chat_message_label_, content_str.c_str());
     } else {
-        if (content == nullptr || content[0] == '\0') {
+        if (content[0] == '\0') {
             lv_obj_add_flag(content_right_, LV_OBJ_FLAG_HIDDEN);
         } else {
             lv_label_set_text(chat_message_label_, content_str.c_str());
@@ -202,6 +217,7 @@ void OledDisplay::SetChatMessage(const char* role, const char* content) {
 }
 
 void OledDisplay::RemoveChatMessage(const char* role, const char* content) {
+    (void)role;
     DisplayLockGuard lock(this);
     if (chat_message_label_ == nullptr || content == nullptr) {
         return;
@@ -226,11 +242,16 @@ void OledDisplay::SetupUI_128x64() {
     auto icon_font = lvgl_theme->icon_font()->font();
 
     auto screen = lv_screen_active();
+    lv_obj_set_style_bg_color(screen, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     lv_obj_set_style_text_font(screen, text_font, 0);
     lv_obj_set_style_text_color(screen, lv_color_black(), 0);
 
     container_ = lv_obj_create(screen);
     lv_obj_set_size(container_, LV_HOR_RES, LV_VER_RES);
+    lv_obj_set_style_bg_color(container_, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(container_, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(container_, 0, 0);
     lv_obj_set_flex_flow(container_, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(container_, 0, 0);
     lv_obj_set_style_border_width(container_, 0, 0);
@@ -294,6 +315,8 @@ void OledDisplay::SetupUI_128x64() {
 
     content_ = lv_obj_create(container_);
     lv_obj_set_scrollbar_mode(content_, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_style_bg_opa(content_, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(content_, 0, 0);
     lv_obj_set_style_radius(content_, 0, 0);
     lv_obj_set_style_pad_all(content_, 0, 0);
     lv_obj_set_width(content_, LV_HOR_RES);
@@ -302,16 +325,18 @@ void OledDisplay::SetupUI_128x64() {
     lv_obj_set_style_pad_row(content_, 0, 0);
 
     content_left_ = lv_obj_create(content_);
-    lv_obj_set_size(content_left_, LV_HOR_RES, 32);
+    lv_obj_set_size(content_left_, LV_HOR_RES, 36);
+    lv_obj_set_style_bg_opa(content_left_, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_all(content_left_, 0, 0);
     lv_obj_set_style_border_width(content_left_, 0, 0);
     lv_obj_clear_flag(content_left_, LV_OBJ_FLAG_SCROLLABLE);
 
-    eye_left_ = CreateEye(content_left_, 24, 1, 30, 30);
-    eye_right_ = CreateEye(content_left_, 74, 1, 30, 30);
+    eye_left_ = CreateEye(content_left_, 22, 2, 34, 32);
+    eye_right_ = CreateEye(content_left_, 72, 2, 34, 32);
 
     content_right_ = lv_obj_create(content_);
-    lv_obj_set_size(content_right_, LV_HOR_RES, 16);
+    lv_obj_set_size(content_right_, LV_HOR_RES, 12);
+    lv_obj_set_style_bg_opa(content_right_, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_all(content_right_, 0, 0);
     lv_obj_set_style_border_width(content_right_, 0, 0);
     lv_obj_clear_flag(content_right_, LV_OBJ_FLAG_SCROLLABLE);
@@ -353,10 +378,16 @@ void OledDisplay::SetupUI_128x32() {
     auto icon_font = lvgl_theme->icon_font()->font();
 
     auto screen = lv_screen_active();
+    lv_obj_set_style_bg_color(screen, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
     lv_obj_set_style_text_font(screen, text_font, 0);
+    lv_obj_set_style_text_color(screen, lv_color_black(), 0);
 
     container_ = lv_obj_create(screen);
     lv_obj_set_size(container_, LV_HOR_RES, LV_VER_RES);
+    lv_obj_set_style_bg_color(container_, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(container_, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(container_, 0, 0);
     lv_obj_set_flex_flow(container_, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_all(container_, 0, 0);
     lv_obj_set_style_border_width(container_, 0, 0);
@@ -364,6 +395,7 @@ void OledDisplay::SetupUI_128x32() {
 
     content_ = lv_obj_create(container_);
     lv_obj_set_size(content_, 40, 32);
+    lv_obj_set_style_bg_opa(content_, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_all(content_, 0, 0);
     lv_obj_set_style_border_width(content_, 0, 0);
     lv_obj_set_style_radius(content_, 0, 0);
@@ -374,6 +406,7 @@ void OledDisplay::SetupUI_128x32() {
 
     side_bar_ = lv_obj_create(container_);
     lv_obj_set_size(side_bar_, width_ - 40, 32);
+    lv_obj_set_style_bg_opa(side_bar_, LV_OPA_TRANSP, 0);
     lv_obj_set_flex_flow(side_bar_, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(side_bar_, 0, 0);
     lv_obj_set_style_border_width(side_bar_, 0, 0);
@@ -382,6 +415,7 @@ void OledDisplay::SetupUI_128x32() {
 
     status_bar_ = lv_obj_create(side_bar_);
     lv_obj_set_size(status_bar_, width_ - 40, 16);
+    lv_obj_set_style_bg_opa(status_bar_, LV_OPA_TRANSP, 0);
     lv_obj_set_style_radius(status_bar_, 0, 0);
     lv_obj_set_flex_flow(status_bar_, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_all(status_bar_, 0, 0);
