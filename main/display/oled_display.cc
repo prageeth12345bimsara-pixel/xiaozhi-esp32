@@ -106,6 +106,32 @@ void OledDisplay::SetChatMessage(const char* role, const char* content) {
     }
     lv_label_set_text(chat_message_label_, content);
     lv_obj_clear_flag(chat_message_label_, LV_OBJ_FLAG_HIDDEN);
+    if (bottom_bar_ != nullptr) {
+        lv_obj_clear_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+void OledDisplay::RemoveChatMessage(const char* role, const char* content) {
+    (void)role;
+    if (content == nullptr) {
+        return;
+    }
+    DisplayLockGuard lock(this);
+    if (chat_message_label_ == nullptr) {
+        return;
+    }
+    const char* text = lv_label_get_text(chat_message_label_);
+    if (text == nullptr || strcmp(text, content) != 0) {
+        return;
+    }
+    lv_label_set_text(chat_message_label_, "");
+    lv_obj_add_flag(chat_message_label_, LV_OBJ_FLAG_HIDDEN);
+    if (bottom_bar_ != nullptr) {
+        lv_obj_add_flag(bottom_bar_, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (content_right_ != nullptr) {
+        lv_obj_add_flag(content_right_, LV_OBJ_FLAG_HIDDEN);
+    }
 }
 
 void OledDisplay::SetEmotion(const char* emotion) {
@@ -229,15 +255,24 @@ void OledDisplay::SetupUI_128x64() {
     lv_obj_set_style_radius(right_eye_, 9, 0);
     lv_obj_align(right_eye_, LV_ALIGN_CENTER, 26, -6);
 
-    status_label_ = lv_label_create(content_);
+    bottom_bar_ = lv_obj_create(content_);
+    lv_obj_set_size(bottom_bar_, LV_HOR_RES, 16);
+    lv_obj_align(bottom_bar_, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_style_pad_all(bottom_bar_, 0, 0);
+    lv_obj_set_style_border_width(bottom_bar_, 0, 0);
+    lv_obj_set_style_bg_color(bottom_bar_, lv_color_black(), 0);
+    lv_obj_set_style_radius(bottom_bar_, 0, 0);
+    lv_obj_clear_flag(bottom_bar_, LV_OBJ_FLAG_SCROLLABLE);
+
+    status_label_ = lv_label_create(bottom_bar_);
     lv_obj_set_width(status_label_, LV_HOR_RES);
-    lv_obj_align(status_label_, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_align(status_label_, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_style_text_align(status_label_, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_text(status_label_, Lang::Strings::INITIALIZING);
 
-    chat_message_label_ = lv_label_create(content_);
+    chat_message_label_ = lv_label_create(bottom_bar_);
     lv_obj_set_width(chat_message_label_, LV_HOR_RES);
-    lv_obj_align(chat_message_label_, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_align(chat_message_label_, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_style_bg_color(chat_message_label_, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(chat_message_label_, LV_OPA_COVER, 0);
     lv_obj_set_style_text_align(chat_message_label_, LV_TEXT_ALIGN_CENTER, 0);
