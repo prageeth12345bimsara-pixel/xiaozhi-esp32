@@ -97,9 +97,7 @@ void OledDisplay::Unlock() {
 void OledDisplay::SetChatMessage(const char* role, const char* content) {
     (void)role;
     DisplayLockGuard lock(this);
-    if (chat_message_label_ == nullptr) {
-        return;
-    }
+    if (chat_message_label_ == nullptr) return;
     if (content == nullptr || strlen(content) == 0) {
         lv_obj_add_flag(chat_message_label_, LV_OBJ_FLAG_HIDDEN);
         return;
@@ -113,17 +111,11 @@ void OledDisplay::SetChatMessage(const char* role, const char* content) {
 
 void OledDisplay::RemoveChatMessage(const char* role, const char* content) {
     (void)role;
-    if (content == nullptr) {
-        return;
-    }
+    if (content == nullptr) return;
     DisplayLockGuard lock(this);
-    if (chat_message_label_ == nullptr) {
-        return;
-    }
+    if (chat_message_label_ == nullptr) return;
     const char* text = lv_label_get_text(chat_message_label_);
-    if (text == nullptr || strcmp(text, content) != 0) {
-        return;
-    }
+    if (text == nullptr || strcmp(text, content) != 0) return;
     lv_label_set_text(chat_message_label_, "");
     lv_obj_add_flag(chat_message_label_, LV_OBJ_FLAG_HIDDEN);
     if (bottom_bar_ != nullptr) {
@@ -134,12 +126,12 @@ void OledDisplay::RemoveChatMessage(const char* role, const char* content) {
     }
 }
 
-void OledDisplay::SetEmotion(const char* emotion) {
-    if (emotion == nullptr) return;
+bool OledDisplay::SetEmotion(const char* emotion) {
+    if (emotion == nullptr) return false;
     current_emotion_ = emotion;
 
     DisplayLockGuard lock(this);
-    if (left_eye_ == nullptr || right_eye_ == nullptr) return;
+    if (left_eye_ == nullptr || right_eye_ == nullptr) return false;
 
     if (current_emotion_ == "happy" || current_emotion_ == "laughing") {
         lv_obj_set_size(left_eye_, 44, 18);
@@ -162,6 +154,7 @@ void OledDisplay::SetEmotion(const char* emotion) {
         lv_obj_set_style_radius(left_eye_, 9, 0);
         lv_obj_set_style_radius(right_eye_, 9, 0);
     }
+    return true;
 }
 
 void OledDisplay::UpdateEyesAnimation() {
@@ -186,8 +179,8 @@ void OledDisplay::UpdateEyesAnimation() {
     lv_obj_align(right_eye_, LV_ALIGN_CENTER, 26 + offset, -6);
 }
 
-void OledDisplay::SetTheme(const std::string& theme_name) {
-    (void)theme_name;
+void OledDisplay::SetTheme(Theme* theme) {
+    (void)theme;
 }
 
 void OledDisplay::SetupUI_128x64() {
@@ -250,6 +243,7 @@ void OledDisplay::SetupUI_128x64() {
 
     right_eye_ = lv_obj_create(content_);
     lv_obj_set_size(right_eye_, 42, 30);
+    lv_obj_set_style_bg_color(right_eye_, 0);
     lv_obj_set_style_bg_color(right_eye_, lv_color_white(), 0);
     lv_obj_set_style_border_width(right_eye_, 0, 0);
     lv_obj_set_style_radius(right_eye_, 9, 0);
