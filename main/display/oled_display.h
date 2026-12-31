@@ -2,6 +2,7 @@
 #define OLED_DISPLAY_H
 
 #include "display.h"
+#include "lvgl_display.h"
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
 #include <esp_timer.h>
@@ -12,6 +13,7 @@ class OledDisplay : public Display {
 private:
     esp_lcd_panel_io_handle_t panel_io_ = nullptr;
     esp_lcd_panel_handle_t panel_ = nullptr;
+    lv_display_t* display_ = nullptr;
 
     lv_obj_t* status_bar_ = nullptr;
     lv_obj_t* content_ = nullptr;
@@ -19,6 +21,13 @@ private:
     lv_obj_t* side_bar_ = nullptr;
     lv_obj_t* content_right_ = nullptr;
     lv_obj_t* bottom_bar_ = nullptr;
+
+    lv_obj_t* status_label_ = nullptr;
+    lv_obj_t* chat_message_label_ = nullptr;
+    lv_obj_t* notification_label_ = nullptr;
+    lv_obj_t* mute_label_ = nullptr;
+    lv_obj_t* battery_label_ = nullptr;
+    lv_obj_t* network_label_ = nullptr;
 
     lv_obj_t* left_eye_ = nullptr;
     lv_obj_t* right_eye_ = nullptr;
@@ -40,8 +49,9 @@ public:
 
     virtual void SetChatMessage(const char* role, const char* content) override;
     virtual void RemoveChatMessage(const char* role, const char* content) override;
-    virtual void SetEmotion(const char* emotion) override;
-    virtual void SetTheme(const std::string& theme_name) override;
+    virtual bool SetEmotion(const char* emotion) override;
+    virtual void SetTheme(Theme* theme) override;
+    virtual bool IsMonochrome() const override { return true; }
 };
 
 #endif // OLED_DISPLAY_H
