@@ -21,14 +21,18 @@ jobs:
           lib_deps =
             adafruit/Adafruit SSD1306
             adafruit/Adafruit GFX Library
+            tzapu/WiFiManager
           INI
           cat > src/main.cpp << 'CPP'
+          #include <WiFi.h>
+          #include <WiFiManager.h>
+          #include <HTTPClient.h>
+          #include <WiFiClientSecure.h>
           #include <Wire.h>
           #include <Adafruit_GFX.h>
           #include <Adafruit_SSD1306.h>
-          #include <driver/i2s.h>
           Adafruit_SSD1306 d(128, 64, &Wire, -1);
-          const char* statusText = "Log in";
+          String statusText = "Log in";
           void eye(int x, int px, bool blink) {
             if (blink) { d.fillRoundRect(x, 20, 34, 4, 2, SSD1306_WHITE); return; }
             d.fillRoundRect(x, 4, 34, 36, 14, SSD1306_WHITE);
@@ -44,18 +48,48 @@ jobs:
             eye(76, px, blink);
             d.setTextSize(1);
             d.setTextColor(SSD1306_WHITE);
-            int w = strlen(statusText) * 6;
-            d.setCursor((128 - w) / 2, 54);
+            int w = statusText.length() * 6;
+            d.setCursor(max(0, (128 - w) / 2), 54);
             d.print(statusText);
             d.display();
           }
+          String macAddr() { return WiFi.macAddress(); }
+          void getActivation() {
+            statusText = "Checking..."; draw();
+            WiFiClientSecure client;
+            client.setInsecure();
+            HTTPClient http;
+            http.begin(client, "https://api.tenclass.net/xiaozhi/ota/");
+            http.addHeader("Content-Type", "application/json");
+            http.addHeader("Device-Id", macAddr());
+            http.addHeader("Client-Id", "12345678-1234-1234-1234-123456789abc");
+            String body = "{\"version\":2,\"language\":\"en-US\",\"flash_size\":4194304,\"minimum_free_heap_size\":100000,\"mac_address\":\"" + macAddr() + "\",\"chip_model_name\":\"esp32\",\"application\":{\"name\":\"xiaozhi\",\"version\":\"1.0.0\",\"compile_time\":\"2026-01-01T00:00:00Z\",\"idf_version\":\"5.0\",\"elf_sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\"},\"board\":{\"type\":\"bread-compact-wifi\",\"name\":\"bread-compact-wifi\"}}";
+            int code = http.POST(body);
+            String res = http.getString();
+            Serial.println(code);
+            Serial.println(res);
+            int i = res.indexOf("\"code\":\"");
+            if (i >= 0) {
+              int j = res.indexOf("\"", i + 8);
+              statusText = res.substring(i + 8, j);
+            } else if (code == 200) {
+              statusText = "Ready";
+            } else {
+              statusText = "Error " + String(code);
+            }
+            http.end();
+          }
           void setup() {
-            pinMode(0, INPUT_PULLUP);
+            Serial.begin(115200);
             Wire.begin(21, 22);
             d.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+            statusText = "WiFi setup";
+            draw();
+            WiFiManager wm;
+            wm.autoConnect("Xiaozhi-Eyes");
+            getActivation();
           }
           void loop() {
-            statusText = digitalRead(0) == LOW ? "Listening..." : "Log in";
             draw();
             delay(30);
           }
