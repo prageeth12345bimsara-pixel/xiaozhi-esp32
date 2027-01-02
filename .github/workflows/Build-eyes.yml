@@ -1,19 +1,91 @@
 name: Build Eyes
 on: workflow_dispatch
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - run: echo aW1wb3J0IHBhdGhsaWIscmUKcm9vdD1wYXRobGliLlBhdGgoIm1haW4vZGlzcGxheSIpCmRlZnM9W3AgZm9yIHAgaW4gcm9vdC5yZ2xvYigiKi5oIikgaWYgInN0cnVjdCBEaXNwbGF5Rm9udHMiIGluIHAucmVhZF90ZXh0KGVycm9ycz0iaWdub3JlIildCnByaW50KCJERUZTIixkZWZzKQppbmM9Tm9uZQppZiBkZWZzOgogZD1kZWZzWzBdOyBpbmM9c3RyKGQucmVsYXRpdmVfdG8ocm9vdCkpIGlmIGQucGFyZW50IT1yb290IGVsc2UgZC5uYW1lCmZvciBwIGluIHJvb3Qucmdsb2IoIioiKToKIGlmIHAuc3VmZml4IG5vdCBpbiAoIi5jYyIsIi5oIik6IGNvbnRpbnVlCiBzPXAucmVhZF90ZXh0KGVycm9ycz0iaWdub3JlIik7b2xkPXMKIHM9cmUuc3ViKHIibHZfb2JqX3NldF9zdHlsZV9iZ19jb2xvclwoKFteLF0rKSxccyowXCk7IixyImx2X29ial9zZXRfc3R5bGVfYmdfY29sb3IoXDEsIGx2X2NvbG9yX3doaXRlKCksIDApOyIscykKIHM9cmUuc3ViKHIibHZfbGFiZWxfc2V0X3RleHRcKGVtb3Rpb25fbGFiZWxfLFxzKlteO10rOyIsJ2x2X2xhYmVsX3NldF90ZXh0KGVtb3Rpb25fbGFiZWxfLCAiTyAgIE8iKTsnLHMpCiBpZiBwLm5hbWU9PSJvbGVkX2Rpc3BsYXkuaCIgYW5kIGluYyBhbmQgaW5jIG5vdCBpbiBzOgogIHM9cy5yZXBsYWNlKCIjcHJhZ21hIG9uY2UiLGYnI3ByYWdtYSBvbmNlXG4jaW5jbHVkZSAie2luY30iJywxKQogaWYgcyE9b2xkOgogIHAud3JpdGVfdGV4dChzKTtwcmludCgicGF0Y2hlZCIscCkKcHJpbnQob3Blbihyb290LyJvbGVkX2Rpc3BsYXkuaCIpLnJlYWQoKVs6NTAwXSkK | base64 -d | python3
-      - uses: espressif/esp-idf-ci-action@v1
+      - uses: actions/setup-python@v5
         with:
-          esp_idf_version: release-v6.1
-          target: esp32
-          command: python scripts/build.py bread-compact-esp32 --name bread-compact-esp32 --language en-US --zip
-      - uses: actions/upload-artifact@v4
+          python-version: '3.11'
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      - name: Make eyes code
+        run: |
+          mkdir -p src
+          cat > platformio.ini << 'INI'
+          [env:esp32dev]
+          platform = espressif32
+          board = esp32dev
+          framework = arduino
+          monitor_speed = 115200
+          lib_deps =
+            adafruit/Adafruit SSD1306
+            adafruit/Adafruit GFX Library
+          INI
+
+          cat > src/main.cpp << 'CPP'
+          #include <Wire.h>
+          #include <Adafruit_GFX.h>
+          #include <Adafruit_SSD1306.h>
+
+          Adafruit_SSD1306 d(128, 64, &Wire, -1);
+
+          void eye(int x, int px, bool blink) {
+            if (blink) {
+              d.fillRoundRect(x, 20, 34, 4, 2, SSD1306_WHITE);
+              return;
+            }
+            d.fillRoundRect(x, 4, 34, 36, 14, SSD1306_WHITE);
+            d.fillCircle(x + 17 + px, 22, 7, SSD1306_BLACK);
+            d.fillCircle(x + 19 + px, 19, 2, SSD1306_WHITE);
+          }
+
+          void setup() {
+            Wire.begin(21, 22);
+            Wire.setClock(400000);
+            if (!d.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+              for (;;);
+            }
+            d.clearDisplay();
+            d.display();
+          }
+
+          void loop() {
+            int step = (millis() / 1000) % 4;
+            int px = (step == 1) ? -6 : (step == 3) ? 6 : 0;
+            bool blink = (millis() % 3400) < 140;
+
+            d.clearDisplay();
+            eye(18, px, blink);
+            eye(76, px, blink);
+            d.setTextSize(1);
+            d.setTextColor(SSD1306_WHITE);
+            d.setCursor(28, 54);
+            d.print("Listening...");
+            d.display();
+            delay(30);
+          }
+          CPP
+
+      - name: Build firmware
+        run: pio run
+
+      - name: Merge single flashable binary
+        run: |
+          ~/.platformio/penv/bin/python -m esptool --chip esp32 merge_bin \
+            -o merged-eyes-firmware.bin \
+            --flash_mode dio --flash_freq 40m --flash_size 4MB \
+            0x1000 .pio/build/esp32dev/bootloader.bin \
+            0x8000 .pio/build/esp32dev/partitions.bin \
+            0x10000 .pio/build/esp32dev/firmware.bin
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
         with:
-          name: firmware-eyes
+          name: eyes-firmware
           path: |
-            releases/*.zip
-            build/merged-binary.bin
+            .pio/build/esp32dev/firmware.bin
+            merged-eyes-firmware.bin
