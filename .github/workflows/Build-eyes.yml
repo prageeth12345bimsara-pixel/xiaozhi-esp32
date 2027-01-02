@@ -1,0 +1,38 @@
+name: Build Eyes
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Eyes patch
+        run: |
+          python3 - << 'PY'
+          import pathlib, re
+          for p in pathlib.Path('main/display').glob('*.cc'):
+              s = p.read_text(errors='ignore')
+              old = s
+              # Emoji wenuwata loku eyes 2
+              s = re.sub(r'lv_label_set_text\(emotion_label_,\s*[^;]+;', 'lv_label_set_text(emotion_label_, "O   O");', s)
+              s = re.sub(r'lv_label_set_text\(emoji_label_,\s*[^;]+;', 'lv_label_set_text(emoji_label_, "O   O");', s)
+              # Status text eka yata podiyata
+              s = s.replace('lv_obj_align(status_label_, LV_ALIGN_TOP_LEFT, 0, 0);',
+                            'lv_obj_align(status_label_, LV_ALIGN_BOTTOM_MID, 0, 0);')
+              s = s.replace('lv_obj_align(status_label_, LV_ALIGN_TOP_MID, 0, 0);',
+                            'lv_obj_align(status_label_, LV_ALIGN_BOTTOM_MID, 0, 0);')
+              if s != old:
+                  p.write_text(s)
+                  print('patched', p)
+          PY
+      - uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: release-v6.1
+          target: esp32
+          command: python scripts/build.py bread-compact-esp32 --name bread-compact-esp32 --language en-US --zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-eyes
+          path: |
+            releases/*.zip
+            build/merged-binary.bin
