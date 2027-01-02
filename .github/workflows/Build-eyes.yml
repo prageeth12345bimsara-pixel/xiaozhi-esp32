@@ -1,30 +1,11 @@
 name: Build Eyes
-on:
-  workflow_dispatch:
+on: workflow_dispatch
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Eyes patch
-        run: |
-          python3 - << 'PY'
-          import pathlib, re
-          for p in pathlib.Path('main/display').glob('*.cc'):
-              s = p.read_text(errors='ignore')
-              old = s
-              # Emoji wenuwata loku eyes 2
-              s = re.sub(r'lv_label_set_text\(emotion_label_,\s*[^;]+;', 'lv_label_set_text(emotion_label_, "O   O");', s)
-              s = re.sub(r'lv_label_set_text\(emoji_label_,\s*[^;]+;', 'lv_label_set_text(emoji_label_, "O   O");', s)
-              # Status text eka yata podiyata
-              s = s.replace('lv_obj_align(status_label_, LV_ALIGN_TOP_LEFT, 0, 0);',
-                            'lv_obj_align(status_label_, LV_ALIGN_BOTTOM_MID, 0, 0);')
-              s = s.replace('lv_obj_align(status_label_, LV_ALIGN_TOP_MID, 0, 0);',
-                            'lv_obj_align(status_label_, LV_ALIGN_BOTTOM_MID, 0, 0);')
-              if s != old:
-                  p.write_text(s)
-                  print('patched', p)
-          PY
+      - run: echo aW1wb3J0IHBhdGhsaWIscmUKaGlkZT1bIm5ldHdvcmtfbGFiZWxfIiwiYmF0dGVyeV9sYWJlbF8iLCJtdXRlX2xhYmVsXyIsImNoYXRfbWVzc2FnZV9sYWJlbF8iLCJub3RpZmljYXRpb25fbGFiZWxfIl0KZm9yIHAgaW4gcGF0aGxpYi5QYXRoKCJtYWluL2Rpc3BsYXkiKS5yZ2xvYigiKiIpOgogaWYgcC5zdWZmaXggbm90IGluICgiLmNjIiwiLmgiKTogY29udGludWUKIHM9cC5yZWFkX3RleHQoZXJyb3JzPSJpZ25vcmUiKTtvbGQ9cwogcz1yZS5zdWIociJsdl9vYmpfc2V0X3N0eWxlX2JnX2NvbG9yXCgoW14sXSspLFxzKjBcKTsiLHIibHZfb2JqX3NldF9zdHlsZV9iZ19jb2xvcihcMSwgbHZfY29sb3Jfd2hpdGUoKSwgMCk7IixzKQogcz1yZS5zdWIociJsdl9vYmpfc2V0X3N0eWxlX2JnX2NvbG9yXCgoW14sXSspLFxzKjFcKTsiLHIibHZfb2JqX3NldF9zdHlsZV9iZ19jb2xvcihcMSwgbHZfY29sb3JfYmxhY2soKSwgMCk7IixzKQogcz1yZS5zdWIociJsdl9sYWJlbF9zZXRfdGV4dFwoZW1vdGlvbl9sYWJlbF8sXHMqW147XSs7IiwnbHZfbGFiZWxfc2V0X3RleHQoZW1vdGlvbl9sYWJlbF8sICJPICAgTyIpOycscykKIHM9cy5yZXBsYWNlKCJMVl9BTElHTl9UT1BfTEVGVCwgMCwgMCIsIkxWX0FMSUdOX0JPVFRPTV9NSUQsIDAsIDAiKQogaWYgcC5uYW1lPT0ib2xlZF9kaXNwbGF5LmgiIGFuZCAiRGlzcGxheUZvbnRzIiBpbiBzIGFuZCAnImRpc3BsYXkuaCInIG5vdCBpbiBzOgogIHM9cy5yZXBsYWNlKCIjcHJhZ21hIG9uY2UiLCcjcHJhZ21hIG9uY2VcbiNpbmNsdWRlICJkaXNwbGF5LmgiJywxKSBpZiAiI3ByYWdtYSBvbmNlIiBpbiBzIGVsc2UgJyNpbmNsdWRlICJkaXNwbGF5LmgiXG4nK3MKIG09cmUuc2VhcmNoKHIiLiplbW90aW9uX2xhYmVsXyA9IGx2X2xhYmVsX2NyZWF0ZVwoW147XSs7XG4iLHMpCiBpZiBtIGFuZCAiRVlFU19ISURFIiBub3QgaW4gczoKICBjb2RlPSIgLy8gRVlFU19ISURFXG4iKyIiLmpvaW4oZiIgaWYoe2h9KSBsdl9vYmpfYWRkX2ZsYWcoe2h9LCBMVl9PQkpfRkxBR19ISURERU4pO1xuIiBmb3IgaCBpbiBoaWRlIGlmIGggaW4gcykKICBzPXNbOm0uZW5kKCldK2NvZGUrc1ttLmVuZCgpOl0KIGlmIHMhPW9sZDoKICBwLndyaXRlX3RleHQocyk7cHJpbnQoInBhdGNoZWQiLHApCg== | base64 -d | python3
       - uses: espressif/esp-idf-ci-action@v1
         with:
           esp_idf_version: release-v6.1
